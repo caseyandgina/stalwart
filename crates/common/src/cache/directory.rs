@@ -103,11 +103,19 @@ impl Server {
                         .into(),
                     );
                 }
-                if updated_account.member_group_ids.len() != member_group_ids.len()
-                    || !updated_account
-                        .member_group_ids
-                        .iter()
-                        .all(|id| member_group_ids.contains(id))
+                // A directory that asserts NO groups at all (e.g. an OIDC provider with no
+                // group claim configured) must not be treated as "authoritatively empty" --
+                // that unconditionally wiped any locally-managed group membership (e.g. a
+                // Stalwart-native Group account set up independently of the directory) on
+                // every successful login. Only sync when the directory actually asserts at
+                // least one group; directories that DO assert groups keep the full previous
+                // two-way overwrite semantics unchanged.
+                if !member_group_ids.is_empty()
+                    && (updated_account.member_group_ids.len() != member_group_ids.len()
+                        || !updated_account
+                            .member_group_ids
+                            .iter()
+                            .all(|id| member_group_ids.contains(id)))
                 {
                     updated_account.member_group_ids = member_group_ids.into();
                     has_changes = true;
